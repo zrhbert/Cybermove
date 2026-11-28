@@ -10,12 +10,15 @@ public struct CubeView: View {
     let mode: GraphicsMode
     let signals: [SignalState]          // all 32 signals of the system
     let options: DisplayOptions
+    let firstNumber: Int
 
-    public init(cube: Int, mode: GraphicsMode, signals: [SignalState], options: DisplayOptions = DisplayOptions()) {
+    public init(cube: Int, mode: GraphicsMode, signals: [SignalState], options: DisplayOptions = DisplayOptions(),
+                firstNumber: Int = 0) {
         self.cube = cube
         self.mode = mode
         self.signals = signals
         self.options = options
+        self.firstNumber = firstNumber
     }
 
     private typealias Vec = SIMD3<Double>
@@ -106,13 +109,13 @@ public struct CubeView: View {
 
         // Crosshairs: a line along each axis through every point.
         if options.showCrosshairs {
-            for (offset, index) in range.enumerated() {
+            for index in range {
                 let p = position(of: index)
                 var cross = Path()
                 line([Vec(-1, p.y, p.z), Vec(1, p.y, p.z)], into: &cross)
                 line([Vec(p.x, -1, p.z), Vec(p.x, 1, p.z)], into: &cross)
                 line([Vec(p.x, p.y, -1), Vec(p.x, p.y, 1)], into: &cross)
-                context.stroke(cross, with: .color(Self.color(for: offset).opacity(0.55)),
+                context.stroke(cross, with: .color(SignalColor.color(for: index).opacity(0.55)),
                                style: StrokeStyle(lineWidth: 0.7, dash: [3, 2]))
             }
         }
@@ -146,10 +149,10 @@ public struct CubeView: View {
             let radius = base * (options.depthCues ? min(max(point.scale, 0.4), 2.5) : 1)
             let centre = screen(point)
             let dot = CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)
-            context.fill(Path(ellipseIn: dot), with: .color(Self.color(for: offset)))
+            context.fill(Path(ellipseIn: dot), with: .color(SignalColor.color(for: index)))
             // Idle signals all sit at the centre; their numbers would pile up.
             if options.showSignalNumbers, signal != SignalState() {
-                context.draw(Text("\(index)").font(.system(size: 9, design: .monospaced)),
+                context.draw(Text("\(firstNumber + index)").font(.system(size: 9, design: .monospaced)),
                              at: CGPoint(x: centre.x + radius + 5, y: centre.y - radius - 3))
             }
         }
@@ -162,18 +165,16 @@ public struct CubeView: View {
             for (offset, index) in range.enumerated() {
                 let y = size.height - 4 - CGFloat(count - offset) * (barHeight + 1.5)
                 let bar = CGRect(x: 6, y: y, width: max(1, maxWidth * signals[index].unitVolume), height: barHeight)
-                context.fill(Path(bar), with: .color(Self.color(for: offset).opacity(0.9)))
+                context.fill(Path(bar), with: .color(SignalColor.color(for: index).opacity(0.9)))
             }
         }
     }
 
     private var label: String {
         let range = mode.signals(inCube: cube)
-        return range.count == 1 ? "\(range.lowerBound)" : "\(range.lowerBound)-\(range.upperBound - 1)"
-    }
-
-    private static func color(for offset: Int) -> Color {
-        Color(hue: Double(offset % 8) / 8, saturation: 0.75, brightness: 0.85)
+        let first = firstNumber + range.lowerBound
+        let last = firstNumber + range.upperBound - 1
+        return range.count == 1 ? "\(first)" : "\(first)-\(last)"
     }
 }
 
@@ -215,13 +216,15 @@ public struct CubeGridView: View {
     let signals: [SignalState]
     let options: DisplayOptions
     let onCameraChange: ((Camera) -> Void)?
+    let firstNumber: Int
 
     public init(mode: GraphicsMode, signals: [SignalState], options: DisplayOptions = DisplayOptions(),
-                onCameraChange: ((Camera) -> Void)? = nil) {
+                onCameraChange: ((Camera) -> Void)? = nil, firstNumber: Int = 0) {
         self.mode = mode
         self.signals = signals
         self.options = options
         self.onCameraChange = onCameraChange
+        self.firstNumber = firstNumber
     }
 
     public var body: some View {
@@ -229,7 +232,8 @@ public struct CubeGridView: View {
             ForEach(0..<mode.rows, id: \.self) { row in
                 HStack(spacing: 3) {
                     ForEach(0..<mode.columns, id: \.self) { column in
-                        CubeView(cube: row * mode.columns + column, mode: mode, signals: signals, options: options)
+                        CubeView(cube: row * mode.columns + column, mode: mode, signals: signals, options: options,
+                                 firstNumber: firstNumber)
                     }
                 }
             }
