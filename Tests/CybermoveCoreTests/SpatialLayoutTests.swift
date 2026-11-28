@@ -10,39 +10,43 @@ import Testing
         return gains
     }
 
-    @Test func aCornerGoesEntirelyToItsOutput() {
-        // Output 1 is front-left-bottom: x -1, y -1, z +1.
-        let first = gains(at: SIMD3(-1, -1, 1))
-        #expect(first[0] == 1)
-        #expect(first.dropFirst().allSatisfy { $0 == 0 })
+    @Test func aCornerIsSilent() {
+        // Every corner lies on three faces, so its loudness is 0.
+        for corner in CubeCornerLayout.corners {
+            #expect(gains(at: corner).allSatisfy { $0 == 0 })
+        }
     }
 
     @Test func theTopLayerIsAboveTheBottomLayer() {
-        // Output 5 is above output 1.
-        let fifth = gains(at: SIMD3(-1, 1, 1))
-        #expect(fifth[4] == 1)
-        #expect(fifth.enumerated().allSatisfy { $0.offset == 4 || $0.element == 0 })
+        // Halfway from the centre towards output 5 (above output 1), most of the
+        // signal goes to output 5.
+        let halfway = gains(at: SIMD3(-0.5, 0.5, 0.5))
+        let loudest = halfway.indices.max { halfway[$0] < halfway[$1] }
+        #expect(loudest == 4)
     }
 
-    @Test func theCentreReachesAllOutputsEqually() {
+    @Test func theCentreReachesAllOutputsEquallyAtFullLoudness() {
         let centre = gains(at: .zero)
         for gain in centre { #expect(abs(gain - (1.0 / 8).squareRoot()) < 1e-12) }
     }
 
-    @Test func anEdgeMidpointSplitsBetweenItsTwoCorners() {
-        // Midway along the front-bottom edge, between outputs 1 and 4.
-        let edge = gains(at: SIMD3(0, -1, 1))
-        #expect(abs(edge[0] - 0.5.squareRoot()) < 1e-12)
-        #expect(abs(edge[3] - 0.5.squareRoot()) < 1e-12)
-        #expect(edge[1] == 0 && edge[2] == 0 && edge[4] == 0)
+    @Test func loudnessFallsWithTheLargestDistanceAlongAnyAxis() {
+        // The power is the square of the loudness, and the loudness is set by the
+        // largest coordinate, whichever axis it is on.
+        for position in [SIMD3(0.5, 0, 0), SIMD3(0, -0.5, 0), SIMD3(0, 0, 0.5), SIMD3(0.5, 0.25, -0.5)] {
+            let power = gains(at: position).reduce(0) { $0 + $1 * $1 }
+            #expect(abs(power - 0.25) < 1e-12, "at \(position)")
+        }
     }
 
-    @Test func constantPowerHoldsEverywhere() {
+    @Test func constantPowerHoldsAcrossTheCubeAtItsLoudness() {
         for x in stride(from: -1.0, through: 1.0, by: 0.25) {
             for y in stride(from: -1.0, through: 1.0, by: 0.25) {
                 for z in stride(from: -1.0, through: 1.0, by: 0.25) {
-                    let power = gains(at: SIMD3(x, y, z)).reduce(0) { $0 + $1 * $1 }
-                    #expect(abs(power - 1) < 1e-12)
+                    let position = SIMD3(x, y, z)
+                    let loudness = 1 - max(abs(x), abs(y), abs(z))
+                    let power = gains(at: position).reduce(0) { $0 + $1 * $1 }
+                    #expect(abs(power - loudness * loudness) < 1e-12)
                 }
             }
         }
