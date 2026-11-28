@@ -30,13 +30,18 @@ import Testing
         for gain in centre { #expect(abs(gain - (1.0 / 8).squareRoot()) < 1e-12) }
     }
 
-    @Test func loudnessFallsWithTheLargestDistanceAlongAnyAxis() {
-        // The power is the square of the loudness, and the loudness is set by the
-        // largest coordinate, whichever axis it is on.
-        for position in [SIMD3(0.5, 0, 0), SIMD3(0, -0.5, 0), SIMD3(0, 0, 0.5), SIMD3(0.5, 0.25, -0.5)] {
+    @Test func loudnessFollowsTheLengthOfThePositionVector() {
+        // Each of these is 0.5 from the origin, so half loudness: power 0.25.
+        for position in [SIMD3(0.5, 0, 0), SIMD3(0, -0.5, 0), SIMD3(0, 0, 0.5), SIMD3(0.3, 0.4, 0)] {
             let power = gains(at: position).reduce(0) { $0 + $1 * $1 }
             #expect(abs(power - 0.25) < 1e-12, "at \(position)")
         }
+    }
+
+    @Test func aFaceCentreIsSilent() {
+        // Distance 1 from the origin along one axis: silent, as is everything beyond.
+        #expect(gains(at: SIMD3(0, 1, 0)).allSatisfy { $0 == 0 })
+        #expect(gains(at: SIMD3(0.8, 0.8, 0)).allSatisfy { $0 == 0 })
     }
 
     @Test func constantPowerHoldsAcrossTheCubeAtItsLoudness() {
@@ -44,7 +49,7 @@ import Testing
             for y in stride(from: -1.0, through: 1.0, by: 0.25) {
                 for z in stride(from: -1.0, through: 1.0, by: 0.25) {
                     let position = SIMD3(x, y, z)
-                    let loudness = 1 - max(abs(x), abs(y), abs(z))
+                    let loudness = max(0, 1 - (x * x + y * y + z * z).squareRoot())
                     let power = gains(at: position).reduce(0) { $0 + $1 * $1 }
                     #expect(abs(power - loudness * loudness) < 1e-12)
                 }

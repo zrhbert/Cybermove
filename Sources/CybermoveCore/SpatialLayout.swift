@@ -29,12 +29,13 @@ public struct CubeCornerLayout: SpatialLayout {
     /// position is to it along the three axes. The weights add up to 1, and the
     /// square roots give constant power across the cube. That power is then
     /// scaled by the loudness: 1 at the origin, falling linearly with the
-    /// largest distance from the origin along any axis, so 0 on any face.
-    /// Positions outside the cube are clamped to its faces.
+    /// distance from the origin (the length of the position vector), and 0 at
+    /// distance 1 and beyond, so the face centres and the corners are silent.
+    /// Positions outside the cube are clamped to its faces first.
     public func gains(at position: SIMD3<Double>, into gains: inout [Double]) {
         let p = pointwiseMin(pointwiseMax(position, SIMD3(repeating: -1)), SIMD3(repeating: 1))
         let u = (p + 1) / 2
-        let loudness = 1 - max(abs(p.x), abs(p.y), abs(p.z))
+        let loudness = max(0, 1 - (p * p).sum().squareRoot())
         for (output, corner) in Self.corners.enumerated() {
             let x = corner.x > 0 ? u.x : 1 - u.x
             let y = corner.y > 0 ? u.y : 1 - u.y

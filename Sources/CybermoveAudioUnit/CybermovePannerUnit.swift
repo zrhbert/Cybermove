@@ -7,7 +7,7 @@ import Synchronization
 /// panned over the eight outputs of a cube. Input channel n is driven by
 /// signal n of the Cybermove system on MIDI channel 15: its position moves the
 /// input towards the corners and sets its loudness (full at the origin, silent
-/// on the faces of the cube), and its volume scales that. The "Volume"
+/// at distance 1 from it), and its volume scales that. The "Volume"
 /// parameter scales the whole output.
 public final class CybermovePannerUnit: AUAudioUnit {
     public static let channelCount = CubeCornerLayout().outputCount
