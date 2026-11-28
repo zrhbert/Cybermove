@@ -75,6 +75,9 @@ public final class MonitorController {
 
     public let engine: MonitorEngine
     private var task: Task<Void, Never>?
+    /// Changes at every start and stop, so that a task which ends late does not
+    /// clear the state of a newer one (a source change stops and starts at once).
+    private var generation = 0
     private var silenceTask: Task<Void, Never>?
     private let defaults: UserDefaults
     private let refreshPending = Mutex(false)
@@ -165,15 +168,19 @@ public final class MonitorController {
         }
         engine.reset()
         isRunning = true
+        generation += 1
+        let current = generation
         let engine = self.engine
         task = Task {
             await engine.run(byteSource)
+            guard self.generation == current else { return }
             self.isRunning = false
             self.task = nil
         }
     }
 
     public func stop() {
+        generation += 1
         task?.cancel()
         task = nil
         isRunning = false
