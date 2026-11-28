@@ -1,0 +1,84 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Debug Cybermove",
+            "target": "Cybermove",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Cybermove"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Release Cybermove",
+            "target": "Cybermove",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Cybermove"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Debug cybermove-decode",
+            "target": "cybermove-decode",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug cybermove-decode"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Release cybermove-decode",
+            "target": "cybermove-decode",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release cybermove-decode"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Debug cybermove-snapshot",
+            "target": "cybermove-snapshot",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug cybermove-snapshot"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Release cybermove-snapshot",
+            "target": "cybermove-snapshot",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release cybermove-snapshot"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Debug cybermove-midi-replay",
+            "target": "cybermove-midi-replay",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug cybermove-midi-replay"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Cybermove}",
+            "name": "Release cybermove-midi-replay",
+            "target": "cybermove-midi-replay",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release cybermove-midi-replay"
+        }
+    ]
+}

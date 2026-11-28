@@ -30,5 +30,6 @@ let package = Package(
             dependencies: ["CybermoveCore"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "CybermoveUITests", dependencies: ["CybermoveUI"]),
     ]
 )

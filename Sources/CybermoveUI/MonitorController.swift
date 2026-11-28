@@ -168,6 +168,9 @@ public final class MonitorController {
         let engine = self.engine
         task = Task {
             await engine.run(byteSource)
+            // A task cancelled by stop() may finish only after a new task was
+            // started; it must not clear the new task's state.
+            guard !Task.isCancelled else { return }
             self.isRunning = false
             self.task = nil
         }
