@@ -2,7 +2,8 @@ import CybermoveCore
 import SwiftUI
 
 /// The numbers: one row per signal with X, Y, Z and volume, like Realtimer's
-/// coordinate window. Rows without any data are dimmed.
+/// coordinate window. Rows without any data are dimmed; the others take the
+/// signal's color from the 3D view.
 public struct SignalTableView: View {
     let signals: [SignalState]
     let firstNumber: Int
@@ -34,7 +35,9 @@ public struct SignalTableView: View {
                     Text("\(signal.volume)")
                     VolumeBar(value: signal.unitVolume)
                 }
-                .foregroundStyle(signal == SignalState() ? .tertiary : .primary)
+                .foregroundStyle(
+                    signal == SignalState() ? AnyShapeStyle(.tertiary) : AnyShapeStyle(SignalColor.color(for: index))
+                )
             }
         }
         .font(.system(.caption, design: .monospaced))
