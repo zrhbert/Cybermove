@@ -9,14 +9,22 @@ import Testing
         [0x9E, UInt8(signal * 4 + axis), value]
     }
 
-    /// Sends `messages` to a new unit, feeds a constant 1.0 into every input,
-    /// and returns the first sample of each output.
+    /// Renders one block of a new unit, with `messages` in the block's MIDI event
+    /// list as a host delivers them, and returns the first sample of each output.
     private func render(_ messages: [[UInt8]]) throws -> [Float] {
         let unit = try CybermovePannerUnit(componentDescription: CybermovePannerUnit.componentDescription)
         try unit.allocateRenderResources()
-        let send = try #require(unit.scheduleMIDIEventBlock)
-        for bytes in messages {
-            bytes.withUnsafeBufferPointer { send(0, 0, bytes.count, $0.baseAddress!) }
+
+        let events = UnsafeMutablePointer<AURenderEvent>.allocate(capacity: max(messages.count, 1))
+        defer { events.deallocate() }
+        for (index, bytes) in messages.enumerated() {
+            let data = bytes + [0, 0, 0]
+            let midi = AUMIDIEvent(
+                next: index + 1 < messages.count ? events + index + 1 : nil,
+                eventSampleTime: 0, eventType: .MIDI, reserved: 0,
+                length: UInt16(bytes.count), cable: 0, data: (data[0], data[1], data[2])
+            )
+            (events + index).initialize(to: AURenderEvent(MIDI: midi))
         }
 
         let frames: AUAudioFrameCount = 64
@@ -34,8 +42,9 @@ import Testing
         var flags = AudioUnitRenderActionFlags()
         var timestamp = AudioTimeStamp()
         timestamp.mFlags = .sampleTimeValid
-        let render = try #require(unit.internalRenderBlock as AUInternalRenderBlock?)
-        #expect(render(&flags, &timestamp, frames, 0, output.mutableAudioBufferList, nil, pull) == noErr)
+        let render = unit.internalRenderBlock
+        let status = render(&flags, &timestamp, frames, 0, output.mutableAudioBufferList, messages.isEmpty ? nil : UnsafePointer(events), pull)
+        #expect(status == noErr)
 
         let outputs = UnsafeMutableAudioBufferListPointer(output.mutableAudioBufferList)
         return (0..<outputs.count).map { outputs[$0].mData!.assumingMemoryBound(to: Float.self)[0] }

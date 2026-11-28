@@ -82,6 +82,10 @@ public final class CybermovePannerUnit: AUAudioUnit {
 
     public override var canProcessInPlace: Bool { false }
 
+    /// The unit has one configuration: eight inputs and eight outputs. Hosts
+    /// check this before they connect the unit.
+    public override var channelCapabilities: [NSNumber]? { [NSNumber(value: Self.channelCount), NSNumber(value: Self.channelCount)] }
+
     public override func allocateRenderResources() throws {
         try super.allocateRenderResources()
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: maximumFramesToRender) else {
@@ -95,19 +99,25 @@ public final class CybermovePannerUnit: AUAudioUnit {
         super.deallocateRenderResources()
     }
 
-    /// The MIDI from the host drives the signals. The bytes are parsed here,
-    /// so each message updates the decoder and then the gain matrix.
-    public override var scheduleMIDIEventBlock: AUScheduleMIDIEventBlock? {
-        let shared = self.shared
-        return { _, _, length, bytes in
-            let data = Array(UnsafeBufferPointer(start: bytes, count: length))
-            shared.state.withLock { state in
-                for message in state.parser.feed(data) {
+    /// Applies the MIDI events the host queued for this block. Hosts deliver MIDI
+    /// in the render block's event list, which is also how an out-of-process unit
+    /// receives it. The bytes are parsed here, and the gain matrix is rebuilt once
+    /// if anything arrived.
+    private static func applyEvents(_ events: UnsafePointer<AURenderEvent>?, to state: inout State) {
+        var changed = false
+        var event = events
+        while let current = event {
+            if current.pointee.head.eventType == .MIDI {
+                let midi = current.pointee.MIDI
+                let bytes = withUnsafeBytes(of: midi.data) { Array($0.prefix(Int(midi.length))) }
+                for message in state.parser.feed(bytes) {
                     state.decoder.apply(message)
                 }
-                Self.rebuildMatrix(&state)
+                changed = true
             }
+            event = UnsafePointer(current.pointee.head.next)
         }
+        if changed { rebuildMatrix(&state) }
     }
 
     /// The gain from input `i` to output `o`: the cube weights of the signal's
@@ -126,26 +136,33 @@ public final class CybermovePannerUnit: AUAudioUnit {
 
     public override var internalRenderBlock: AUInternalRenderBlock {
         let shared = self.shared
-        return { _, timestamp, frameCount, _, outputData, _, pullInput in
+        return { _, timestamp, frameCount, _, outputData, realtimeEvents, pullInput in
             guard let pullInput else { return kAudioUnitErr_NoConnection }
-            let (matrix, master) = shared.state.withLock { ($0.matrix, $0.master) }
-            guard let buffer = shared.inputBuffer, let inputs = buffer.floatChannelData else { return kAudioUnitErr_Uninitialized }
-
-            var flags = AudioUnitRenderActionFlags()
-            buffer.frameLength = frameCount
-            let status = pullInput(&flags, timestamp, frameCount, 0, buffer.mutableAudioBufferList)
-            guard status == noErr else { return status }
-
+            let (matrix, master) = shared.state.withLock { state -> ([Double], Double) in
+                Self.applyEvents(realtimeEvents, to: &state)
+                return (state.matrix, state.master)
+            }
+            guard let buffer = shared.inputBuffer, let scratch = buffer.floatChannelData else { return kAudioUnitErr_Uninitialized }
             let frames = Int(frameCount)
             let outputs = UnsafeMutableAudioBufferListPointer(outputData)
+
+            // Hosts pull the input into the output buffers, as the Apple samples do;
+            // the samples are then copied to the scratch buffers before the mix.
+            var flags = AudioUnitRenderActionFlags()
+            let status = pullInput(&flags, timestamp, frameCount, 0, outputData)
+            guard status == noErr else { return status }
+            for input in 0..<min(Self.channelCount, outputs.count) {
+                guard let pulled = outputs[input].mData?.assumingMemoryBound(to: Float.self) else { continue }
+                for frame in 0..<frames { scratch[input][frame] = pulled[frame] }
+            }
+
             for output in 0..<min(Self.channelCount, outputs.count) {
                 guard let destination = outputs[output].mData?.assumingMemoryBound(to: Float.self) else { continue }
                 for frame in 0..<frames { destination[frame] = 0 }
                 for input in 0..<Self.channelCount {
                     let gain = Float(matrix[input * Self.channelCount + output] * master)
                     guard gain != 0 else { continue }
-                    let source = inputs[input]
-                    for frame in 0..<frames { destination[frame] += source[frame] * gain }
+                    for frame in 0..<frames { destination[frame] += scratch[input][frame] * gain }
                 }
             }
             return noErr

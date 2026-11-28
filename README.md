@@ -155,9 +155,38 @@ Decode a recording instead with `swift run cybermove-decode capture.bin`. Pass
 | `Sources/cybermove-decode` | command-line decoder for captures and live FIFOs |
 | `Sources/cybermove-snapshot` | renders the window to a PNG from a capture, for checking the display (`--yaw --pitch --roll --fov --zoom`) |
 | `Sources/cybermove-midi-replay` | plays a capture through a virtual CoreMIDI source |
+| `Sources/CybermoveAudioUnit` | the audio unit: pans eight audio inputs over the eight outputs of a cube, driven by the decoded MIDI |
+| `Sources/CybermovePanner` | the audio unit extension (`.appex`) that wraps it, embedded in the app |
+| `Sources/cybermove-au-host` | a host test: loads the installed unit in AVAudioEngine and checks its output |
 | `Tests/CybermoveCoreTests` | parser and decoder tests, plus the real capture |
+| `Tests/CybermoveAudioUnitTests` | the audio unit's render path |
 
 `swift test` runs everything.
+
+## Audio unit (Cybermove Panner)
+
+The app contains an audio unit extension, Cybermove Panner (`aumf`, `cmvm`, `CMov`).
+It takes eight audio inputs and gives eight outputs. The outputs are the corners
+of a cube, numbered 1 to 4 round the bottom face (1 front-left, then clockwise
+as seen from above) and 5 to 8 on the top face (5 above 1). Input *n* is driven
+by signal *n* of Realtimer's system on MIDI channel 15: the signal's position
+pans it over the corners, its loudness falls with the distance from the origin
+(100% at the origin, 0% at distance 1 and beyond), and its volume sets the
+level. The Volume parameter scales the whole output.
+
+Build and install (ad-hoc signed, for this Mac):
+
+```sh
+scripts/make-app.sh --native        # or: scripts/make-app.sh --open
+cp -R build/Cybermove.app ~/Applications/
+open ~/Applications/Cybermove.app   # once, so the system registers the unit; then quit it
+auval -v aumf cmvm CMov             # Apple's validation
+swift run cybermove-au-host         # checks the output through AVAudioEngine
+```
+
+The extension must be sandboxed (`Resources/CybermovePanner.entitlements`), or
+the system ignores it. Until Realtimer's MIDI arrives, every signal is at zero
+volume and the unit is silent.
 
 ## Design
 
